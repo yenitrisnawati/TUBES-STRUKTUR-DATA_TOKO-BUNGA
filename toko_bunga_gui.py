@@ -6,10 +6,10 @@ import math
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from toko_bunga import (SUSUNAN, UKURAN, WARNA, DaftarBunga, Resep, Toko,
+from toko_bunga import (HARGA_BELI, beli_stok, SUSUNAN, UKURAN, WARNA, DaftarBunga, Resep, Toko,
                         buat_pesanan, isi_data_awal, maks_tangkai,
                         nilai_buket, pilih_bunga, tambah_custom, tutup_toko,
-                        undo_bunga)
+                        undo_bunga, warna_bunga)
 
 JUDUL = "Toko Bunga YENAPUT"
 
@@ -45,25 +45,70 @@ def atur_tema(jendela):
     jendela.option_add("*Listbox.selectForeground", "white")
 
 
-def gambar_bunga(kanvas, x, y, warna, r):
-    # lima kelopak, posisinya sengaja tidak terlalu rapi
-    for dx, dy in ((0, -10), (10, -2), (6, 9), (-7, 8), (-10, -3)):
-        kanvas.create_oval(x + dx - r, y + dy - r, x + dx + r, y + dy + r,
-                           fill=warna, outline=HITAM, width=2)
-    kanvas.create_oval(x - 6, y - 6, x + 6, y + 6,
-                       fill="#ffd43b", outline=HITAM, width=2)
+def lingkaran(kanvas, x, y, r, warna, tebal=1):
+    kanvas.create_oval(x - r, y - r, x + r, y + r,
+                       fill=warna, outline=HITAM, width=tebal)
+
+
+def kelopak(kanvas, x, y, derajat, panjang, lebar, warna):
+    """Satu kelopak lancip yang mengarah ke sudut tertentu."""
+    a = math.radians(derajat)
+    cx, cy = math.cos(a), math.sin(a)
+    tx, ty = x + cx * panjang * 0.5, y + cy * panjang * 0.5
+    kanvas.create_polygon(
+        x, y, tx - cy * lebar, ty + cx * lebar,
+        x + cx * panjang, y + cy * panjang,
+        tx + cy * lebar, ty - cx * lebar,
+        fill=warna, outline=HITAM, smooth=True)
+
+
+def gambar_bunga(kanvas, x, y, nama, warna):
+    """Bentuk bunga mengikuti jenisnya. warna berupa kode warna."""
+    nama = nama.lower()
+    if nama == "mawar":  # bulat dengan kelopak berlapis
+        lingkaran(kanvas, x, y, 13, warna)
+        for r, mulai in ((9, 20), (6, 200), (3, 40)):
+            kanvas.create_arc(x - r, y - r, x + r, y + r, start=mulai,
+                              extent=270, style="arc", outline=HITAM, width=2)
+    elif nama == "tulip":  # berbentuk cangkir, tiga ujung
+        kanvas.create_polygon(
+            x - 11, y - 14, x - 5, y - 6, x, y - 15, x + 5, y - 6,
+            x + 11, y - 14, x + 11, y + 2, x + 7, y + 10, x, y + 12,
+            x - 7, y + 10, x - 11, y + 2, fill=warna, outline=HITAM, width=2)
+    elif nama == "lili":  # enam kelopak lancip dan benang sari
+        for i in range(6):
+            kelopak(kanvas, x, y, i * 60 - 90, 18, 6, warna)
+        for d in (-50, -90, -130):
+            u = x + 10 * math.cos(math.radians(d))
+            v = y + 10 * math.sin(math.radians(d))
+            kanvas.create_line(x, y, u, v, fill="#2b8a3e")
+            lingkaran(kanvas, u, v, 2, "#d9480f")
+    elif nama == "matahari":  # banyak kelopak kecil, tengah cokelat besar
+        for i in range(16):
+            kelopak(kanvas, x, y, i * 22.5, 17, 4, warna)
+        lingkaran(kanvas, x, y, 8, "#7f4f24", 2)
+    elif nama == "baby breath":  # gerombol bintik kecil
+        for dx, dy in ((0, -8), (8, -3), (-8, -2), (3, 6), (-5, 7), (0, 0)):
+            kanvas.create_line(x, y + 9, x + dx, y + dy, fill="#2b8a3e")
+            lingkaran(kanvas, x + dx, y + dy, 3, warna)
+    else:  # bunga baru yang dibeli sendiri
+        for i in range(5):
+            kelopak(kanvas, x, y, i * 72 - 90, 13, 7, warna)
+        lingkaran(kanvas, x, y, 4, "#ffd43b")
 
 
 def buat_judul(jendela):
     kanvas = tk.Canvas(jendela, width=560, height=80, bg=PINK,
                        highlightthickness=0)
     kanvas.pack()
-    for x, y, warna in ((32, 40, "#ff6fa5"), (78, 56, "white"),
-                        (482, 54, "white"), (528, 36, "#ff6fa5")):
+    for x, y, nama, warna in ((32, 40, "mawar", "#e03131"),
+                              (78, 56, "lili", "white"),
+                              (482, 54, "tulip", "#ff6fa5"),
+                              (528, 36, "matahari", "#ffd43b")):
         kanvas.create_line(x, y, x + 4, 80, fill="#2b8a3e", width=4)
         kanvas.create_oval(x + 3, 64, x + 17, 72, fill="#51cf66",
                            outline=HITAM)
-        gambar_bunga(kanvas, x, y, warna, 9)
+        gambar_bunga(kanvas, x, y, nama, warna)
     judul = ("Comic Sans MS", 20, "bold")
     kanvas.create_text(283, 37, text="Toko Bunga YENAPUT", font=judul,
                        fill="white")
@@ -81,7 +126,7 @@ def warna_kelopak(nama, warna):
     if warna == "Putih":
         return "white"
     if warna == "Kuning":
-        return "#ffe066"
+        return "#ffd43b"
     if warna == "Ungu":
         return "#9c36b5"
     # buket dari resep tidak punya warna, pakai warna asli bunganya
@@ -91,7 +136,7 @@ def warna_kelopak(nama, warna):
     if nama == "tulip":
         return "#ff6fa5"
     if nama == "matahari":
-        return "#ffa94d"
+        return "#ffd43b"
     return "white"
 
 
@@ -146,9 +191,7 @@ def gambar_buket(kanvas, isi, ukuran, susunan):
     kanvas.create_text(130, 229, text="YENAPUT", fill="white",
                        font=("Comic Sans MS", -13, "bold"))
     for x, y, nama, warna in titik:
-        kecil = nama.lower() == "baby breath"
-        gambar_bunga(kanvas, x, y, warna_kelopak(nama, warna),
-                     5 if kecil else 9)
+            gambar_bunga(kanvas, x, y, nama, warna_kelopak(nama, warna))
     keterangan = f"{n} tangkai"
     if n > tampil:
         keterangan += f" (digambar {tampil})"
@@ -276,6 +319,9 @@ class Aplikasi:
         self.warna_rangkai = kolom(b, "Warna", ttk.Combobox(
             b, width=8, state="readonly", values=WARNA))
         b = baris(k)
+        self.pilih_bunga.bind(
+            "<<ComboboxSelected>>",
+            lambda e: self.atur_warna(self.pilih_bunga, self.warna_rangkai))
         tombol(b, "Pilih", self.ambil_bunga)
         tombol(b, "Undo", self.undo)
         b = baris(k)
@@ -288,6 +334,15 @@ class Aplikasi:
         self.label_rangkaian = tk.Label(k, wraplength=480, justify="left")
         self.label_rangkaian.pack(anchor="w", pady=3)
         tombol(baris(k), "Serahkan buket", self.serahkan)
+
+    def atur_warna(self, bunga, warna):
+        """Isi pilihan warna sesuai bunga yang dipilih."""
+        pilihan = warna_bunga(bunga.get())
+        warna["values"] = pilihan
+        if len(pilihan) == 1:
+            warna.set(pilihan[0])
+        elif warna.get() not in pilihan:
+            warna.set("")
 
     def buat_layar_resep(self, layar):
         k = kotak(layar, "Cari")
@@ -320,6 +375,8 @@ class Aplikasi:
     def buat_layar_stok(self, layar):
         self.list_stok = daftar(kotak(layar, "Stok bunga"), 12)
         k = kotak(layar, "Beli stok")
+        self.label_modal = tk.Label(k)
+        self.label_modal.pack(anchor="w")
         b = baris(k)
         self.bunga_beli = kolom(b, "Bunga", ttk.Combobox(b, width=14))
         self.jumlah_beli = kolom(b, "Jumlah", tk.Entry(b, bd=3, width=5))
@@ -350,6 +407,9 @@ class Aplikasi:
             b, "Bunga", ttk.Combobox(b, width=14, state="readonly"))
         self.warna_custom = kolom(b, "Warna", ttk.Combobox(
             b, width=8, state="readonly", values=WARNA))
+        self.bunga_custom.bind(
+            "<<ComboboxSelected>>",
+            lambda e: self.atur_warna(self.bunga_custom, self.warna_custom))
         b = baris(k)
         self.jumlah_custom = kolom(b, "Jumlah", tk.Entry(b, bd=3, width=5))
         tombol(b, "Masukkan", self.masukkan_custom)
@@ -413,6 +473,8 @@ class Aplikasi:
     def segarkan(self):
         self.label_uang["text"] = f"Pendapatan: Rp{self.toko.pendapatan}"
         self.label_status["text"] = self.toko.status()
+        self.label_modal["text"] = (
+        f"Uang: Rp{self.toko.uang} | Harga beli: Rp{HARGA_BELI}/tangkai")
 
         # pilihan tanggal ambil ikut maju setiap ganti hari
         hari = self.toko.hari
@@ -673,11 +735,8 @@ class Aplikasi:
         jumlah = angka(self.jumlah_beli.get())
         if jumlah is None:
             return
-        stok = self.toko.stok.cari(nama)
-        if stok is None:
-            self.toko.stok.tambah(nama, jumlah)
-        else:
-            stok.jumlah += jumlah
+        if not beli_stok(self.toko, nama, jumlah):
+            info("Uang tidak cukup.")
         self.segarkan()
 
 
