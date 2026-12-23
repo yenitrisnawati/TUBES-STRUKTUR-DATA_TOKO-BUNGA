@@ -6,9 +6,11 @@ Tugas Besar Struktur Data, Semester Ganjil 2026/2027.
 
 ## Identitas
 
-| Nama | NIM | Kelas |
-|---|---|---|
-| (isi nama) | (isi NIM) | (isi kelas) |
+|No| Nama | NIM | Kelas |
+|---|---|---|---|
+|1.| Yeni Trisnawati | 108102530001 | DS-05-01 |
+|2.| Naura Alifa Hernawan | 108102500013 | DS-05-01 |
+|3.| Putu Wijiati | 108102500019 | DS-05-01 |
 
 ## Game Sumber
 
