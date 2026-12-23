@@ -7,12 +7,26 @@ from datetime import date, timedelta
 
 JATAH_PER_HARI = 3
 
+MODAL_AWAL = 100000
+HARGA_BELI = 3000  # harga beli stok per tangkai
 
 # ---------- Pilihan untuk pesanan custom ----------
 WARNA = ("Merah", "Pink", "Putih", "Kuning", "Ungu")
 UKURAN = ("Kecil", "Sedang", "Besar")
 SUSUNAN = ("Bulat", "Kipas", "Memanjang")
 
+def warna_bunga(nama):
+    """Pilihan warna yang masuk akal untuk tiap jenis bunga."""
+    nama = nama.lower()
+    if nama == "matahari":
+        return ("Kuning",)
+    if nama == "mawar":
+        return ("Merah", "Pink", "Putih", "Kuning")
+    if nama == "lili":
+        return ("Putih", "Pink", "Kuning")
+    if nama == "baby breath":
+        return ("Putih", "Pink")
+    return WARNA
 
 def maks_tangkai(ukuran):
     if ukuran == "Kecil":
@@ -367,6 +381,7 @@ class Toko:
         self.resep = DaftarResep()
         self.antrean = Antrean()
         self.rak = Rak()
+        self.uang = MODAL_AWAL
         self.pendapatan = 0
         self.nomor_berikut = 1
         self.hari = 1
@@ -547,6 +562,18 @@ def kurangi_stok(toko, rangkaian):
         toko.stok.cari(p.nama).jumlah -= p.jumlah
         p = p.next
 
+def beli_stok(toko, nama, jumlah):
+    """Beli bunga memakai uang toko. False jika uang tidak cukup."""
+    biaya = jumlah * HARGA_BELI
+    if biaya > toko.uang:
+        return False
+    toko.uang -= biaya
+    stok = toko.stok.cari(nama)
+    if stok is None:
+        toko.stok.tambah(nama, jumlah)
+    else:
+        stok.jumlah += jumlah
+    return True
 
 def buat_struk(toko, pesanan):
     garis = "-" * 32 + "\n"
@@ -581,6 +608,7 @@ def buat_struk(toko, pesanan):
 def ambil_buket(toko, pesanan):
     """Pelanggan mengambil dan membayar."""
     toko.pendapatan += pesanan.resep.harga
+    toko.uang += pesanan.resep.harga
     pesanan.struk = buat_struk(toko, pesanan)
 
 
@@ -659,7 +687,7 @@ def pesanan_custom(toko):
         if stok is None:
             print("Bunga tidak ada.")
             continue
-        warna = baca_pilihan("Warna", WARNA)
+        warna = baca_pilihan("Warna", warna_bunga(stok.nama))
         jumlah = baca_angka("Jumlah: ")
         if isi.total() + jumlah > maks_tangkai(ukuran):
             print(f"Ukuran {ukuran} maksimal {maks_tangkai(ukuran)} tangkai.")
@@ -701,7 +729,7 @@ def rangkai_buket(toko):
         else:
             warna = ""
             if pesanan.custom():
-                warna = baca_pilihan("Warna", WARNA)
+                warna = baca_pilihan("Warna", warna_bunga(nama))
             jumlah = baca_angka("Jumlah: ")
             if not pilih_bunga(toko, pesanan, nama, jumlah, warna):
                 print("Stok tidak cukup.")
@@ -759,17 +787,17 @@ def cari_berdasarkan_bunga(toko):
 
 def menu_stok(toko):
     toko.stok.tampil()
+    print(f"Uang: Rp{toko.uang} | Harga beli: Rp{HARGA_BELI}/tangkai")
     nama = input("Beli bunga apa? (Enter untuk kembali): ").strip()
     if not nama:
         return
-    stok = toko.stok.cari(nama)
+    
     jumlah = baca_angka("Jumlah: ")
-    if stok is None:
-        toko.stok.tambah(nama, jumlah)
-        print("Bunga baru ditambahkan ke stok.")
-    else:
-        stok.jumlah += jumlah
-        print(f"Stok {stok.nama} sekarang {stok.jumlah}.")
+    if not beli_stok(toko, nama, jumlah):
+        print("Uang tidak cukup.")
+        return
+    stok = toko.stok.cari(nama)
+    print(f"Stok {stok.nama} sekarang {stok.jumlah}. Sisa uang: Rp{toko.uang}")
 
 
 def main():
@@ -814,7 +842,7 @@ def main():
         elif pilih == "7":
             menu_stok(toko)
         elif pilih == "8":
-            print(f"Pendapatan: Rp{toko.pendapatan}")
+            print(f"Pendapatan: Rp{toko.pendapatan} | Uang: Rp{toko.uang}")
         elif pilih == "9":
             pesanan_custom(toko)
         elif pilih == "10":
