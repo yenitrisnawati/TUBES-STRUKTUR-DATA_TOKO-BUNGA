@@ -14,7 +14,7 @@ Tugas Besar Struktur Data, Semester Ganjil 2026/2027.
 
 ## Game Sumber
 
-Mekanik terinspirasi dari [Bouquet Builder](https://rjwgames.itch.io/bouquet-builder) karya Rebecca J Ward Games: florist merangkai buket untuk pesanan pelanggan dan membeli stok baru. Sistem PO, batas jatah harian, dan undo adalah penyesuaian pada simulasi ini.
+Mekanik terinspirasi dari Happy Petals Flower Shop (https://samivonne.itch.io/happy-petals-flower-shop): menerima pesanan pelanggan lalu merangkai bunga. Pengecekan rangkaian, stok, uang toko, sistem PO, batas jatah harian, undo, dan pesanan custom adalah tambahan pada simulasi ini.
 
 ## Fitur
 
