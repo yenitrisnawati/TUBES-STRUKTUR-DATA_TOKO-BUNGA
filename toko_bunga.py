@@ -3,6 +3,33 @@
 Semua struktur data dibuat sendiri dengan node dan pointer
 (tanpa list, dict, atau deque bawaan Python).
 """
+from datetime import date, timedelta
+
+JATAH_PER_HARI = 3
+
+
+# ---------- Pilihan untuk pesanan custom ----------
+WARNA = ("Merah", "Pink", "Putih", "Kuning", "Ungu")
+UKURAN = ("Kecil", "Sedang", "Besar")
+SUSUNAN = ("Bulat", "Kipas", "Memanjang")
+
+
+def maks_tangkai(ukuran):
+    if ukuran == "Kecil":
+        return 5
+    if ukuran == "Sedang":
+        return 10
+    return 20
+
+
+def harga_custom(isi, ukuran):
+    """Rp7.000 per tangkai ditambah biaya bungkus sesuai ukuran."""
+    bungkus = 10000
+    if ukuran == "Sedang":
+        bungkus = 20000
+    elif ukuran == "Besar":
+        bungkus = 30000
+    return isi.total() * 7000 + bungkus
 
 
 # ---------- Singly linked list: stok bunga ----------
@@ -42,9 +69,10 @@ class DaftarStok:
 
 # ---------- Child list: bunga dan jumlah ----------
 class Bunga:
-    def __init__(self, nama, jumlah):
+    def __init__(self, nama, jumlah, warna=""):
         self.nama = nama
         self.jumlah = jumlah
+        self.warna = warna  # kosong untuk buket dari resep
         self.next = None
 
 
@@ -54,18 +82,22 @@ class DaftarBunga:
     def __init__(self):
         self.head = None
 
-    def cari(self, nama):
+    def cari(self, nama, warna=None):
+        """warna=None berarti warna apa saja."""
         p = self.head
-        while p is not None and p.nama.lower() != nama.lower():
+        while p is not None:
+            if (p.nama.lower() == nama.lower()
+                    and (warna is None or p.warna == warna)):
+                return p
             p = p.next
-        return p
+        return None
 
-    def tambah(self, nama, jumlah):
-        ada = self.cari(nama)
+    def tambah(self, nama, jumlah, warna=""):
+        ada = self.cari(nama, warna)
         if ada is not None:
             ada.jumlah += jumlah
             return
-        baru = Bunga(nama, jumlah)
+        baru = Bunga(nama, jumlah, warna)
         if self.head is None:
             self.head = baru
             return
@@ -74,10 +106,11 @@ class DaftarBunga:
             p = p.next
         p.next = baru
 
-    def kurangi(self, nama, jumlah):
+    def kurangi(self, nama, jumlah, warna=""):
         """Kurangi jumlah bunga; node dihapus jika habis."""
         sebelum, p = None, self.head
-        while p is not None and p.nama.lower() != nama.lower():
+        while p is not None and not (p.nama.lower() == nama.lower()
+                                     and p.warna == warna):
             sebelum, p = p, p.next
         if p is None:
             return
@@ -87,6 +120,15 @@ class DaftarBunga:
                 self.head = p.next
             else:
                 sebelum.next = p.next
+
+    def total(self, nama=None):
+        """Jumlah tangkai, semua bunga atau satu jenis saja."""
+        n, p = 0, self.head
+        while p is not None:
+            if nama is None or p.nama.lower() == nama.lower():
+                n += p.jumlah
+            p = p.next
+        return n
 
     def hitung(self):
         n, p = 0, self.head
@@ -99,7 +141,7 @@ class DaftarBunga:
             return False
         p = self.head
         while p is not None:
-            q = lain.cari(p.nama)
+            q = lain.cari(p.nama, p.warna)
             if q is None or q.jumlah != p.jumlah:
                 return False
             p = p.next
@@ -110,7 +152,8 @@ class DaftarBunga:
             return "(kosong)"
         hasil, p = "", self.head
         while p is not None:
-            hasil += f"{p.nama} x{p.jumlah}"
+            nama = f"{p.nama} {p.warna}" if p.warna else p.nama
+            hasil += f"{nama} x{p.jumlah}"
             if p.next is not None:
                 hasil += ", "
             p = p.next
@@ -119,9 +162,10 @@ class DaftarBunga:
 
 # ---------- Stack: riwayat pilihan bunga (untuk undo) ----------
 class Pilihan:
-    def __init__(self, nama, jumlah):
+    def __init__(self, nama, jumlah, warna):
         self.nama = nama
         self.jumlah = jumlah
+        self.warna = warna
         self.next = None
 
 
@@ -129,8 +173,8 @@ class Riwayat:
     def __init__(self):
         self.top = None
 
-    def push(self, nama, jumlah):
-        baru = Pilihan(nama, jumlah)
+    def push(self, nama, jumlah, warna):
+        baru = Pilihan(nama, jumlah, warna)
         baru.next = self.top
         self.top = baru
 
@@ -197,7 +241,27 @@ class Pesanan:
         self.rangkaian = DaftarBunga()
         self.riwayat = Riwayat()
         self.salah = 0
+        # Permintaan pelanggan (hanya untuk pesanan custom)
+        self.ukuran = ""
+        self.susunan = ""
+        # Pilihan florist saat merangkai
+        self.ukuran_dipilih = ""
+        self.susunan_dipilih = ""
+        # PO: tanggal ambil dan tanggal jadi (nomor hari di toko)
+        self.hari_pesan = 1
+        self.hari_ambil = 1
+        self.hari_jadi = 1
+        self.struk = ""
         self.next = None
+
+    def custom(self):
+        return self.ukuran != ""
+
+    def permintaan(self):
+        teks = self.resep.isi.teks()
+        if self.custom():
+            teks += f" | ukuran {self.ukuran}, susunan {self.susunan}"
+        return teks
 
 
 class Antrean:
@@ -221,6 +285,30 @@ class Antrean:
             keluar.next = None
         return keluar
 
+    def hapus_telat(self, hari):
+        """Hapus pesanan yang belum jadi padahal tanggal ambilnya lewat.
+
+        Mengembalikan jumlah pesanan yang dihapus dan nama pelanggannya.
+        """
+        jumlah, nama = 0, ""
+        sebelum, p = None, self.head
+        while p is not None:
+            berikut = p.next
+            if p.hari_ambil < hari:
+                if sebelum is None:
+                    self.head = berikut
+                else:
+                    sebelum.next = berikut
+                if p is self.tail:
+                    self.tail = sebelum
+                p.next = None
+                nama += (", " if nama else "") + p.pelanggan
+                jumlah += 1
+            else:
+                sebelum = p
+            p = berikut
+        return jumlah, nama
+
     def memakai(self, resep):
         p = self.head
         while p is not None:
@@ -229,14 +317,47 @@ class Antrean:
             p = p.next
         return False
 
-    def tampil(self):
+    def tampil(self, toko):
         if self.head is None:
             print("Antrean kosong.")
         p = self.head
         while p is not None:
             print(f"  #{p.nomor} {p.pelanggan} - {p.resep.nama} "
-                  f"(salah: {p.salah})")
+                  f"(ambil {toko.tanggal(p.hari_ambil)}, salah: {p.salah})")
             p = p.next
+
+
+# ---------- Singly linked list: rak buket siap diambil ----------
+class Rak:
+    def __init__(self):
+        self.head = None
+
+    def tambah(self, pesanan):
+        pesanan.next = None
+        if self.head is None:
+            self.head = pesanan
+            return
+        p = self.head
+        while p.next is not None:
+            p = p.next
+        p.next = pesanan
+
+    def ambil_jatuh_tempo(self, hari):
+        """Keluarkan pesanan yang tanggal ambilnya sudah tiba."""
+        diambil = Rak()
+        sebelum, p = None, self.head
+        while p is not None:
+            berikut = p.next
+            if p.hari_ambil <= hari:
+                if sebelum is None:
+                    self.head = berikut
+                else:
+                    sebelum.next = berikut
+                diambil.tambah(p)
+            else:
+                sebelum = p
+            p = berikut
+        return diambil
 
 
 # ---------- Data toko ----------
@@ -245,8 +366,26 @@ class Toko:
         self.stok = DaftarStok()
         self.resep = DaftarResep()
         self.antrean = Antrean()
+        self.rak = Rak()
         self.pendapatan = 0
         self.nomor_berikut = 1
+        self.hari = 1
+        self.tanggal_awal = date.today()
+        self.dilayani = 0  # buket yang sudah jadi hari ini
+        self.kecewa = 0
+
+    def tanggal(self, hari=None):
+        if hari is None:
+            hari = self.hari
+        hasil = self.tanggal_awal + timedelta(days=hari - 1)
+        return hasil.strftime("%d/%m/%Y")
+
+    def sisa_jatah(self):
+        return JATAH_PER_HARI - self.dilayani
+
+    def status(self):
+        return (f"Hari {self.hari} - {self.tanggal()} | "
+                f"Sisa jatah: {self.sisa_jatah()} | Kecewa: {self.kecewa}")
 
 
 def isi_data_awal(toko):
@@ -336,6 +475,17 @@ def menu_resep(toko):
             print("Resep dihapus.")
 
 
+def baca_tanggal_ambil(toko):
+    print(f"1. {toko.tanggal(toko.hari)} (hari ini)  "
+          f"2. {toko.tanggal(toko.hari + 1)}  "
+          f"3. {toko.tanggal(toko.hari + 2)}")
+    while True:
+        pilih = baca_angka("Tanggal ambil (1-3): ")
+        if pilih <= 3:
+            return pilih
+        print("Pilih 1, 2, atau 3.")
+
+
 def tambah_pesanan(toko):
     toko.resep.tampil()
     if toko.resep.head is None:
@@ -345,23 +495,40 @@ def tambah_pesanan(toko):
     if resep is None:
         print("Buket tidak ditemukan.")
         return
-    toko.antrean.enqueue(Pesanan(toko.nomor_berikut, pelanggan, resep))
-    toko.nomor_berikut += 1
+    buat_pesanan(toko, pelanggan, resep, baca_tanggal_ambil(toko))
     print("Pesanan masuk antrean.")
 
 
 # ---------- Aturan main (dipakai console dan GUI) ----------
-def pilih_bunga(toko, pesanan, nama, jumlah):
+def buat_pesanan(toko, pelanggan, resep, lama_hari):
+    """Masukkan PO ke antrean. lama_hari = 1 berarti diambil hari ini."""
+    pesanan = Pesanan(toko.nomor_berikut, pelanggan, resep)
+    pesanan.hari_pesan = toko.hari
+    pesanan.hari_ambil = toko.hari + lama_hari - 1
+    toko.antrean.enqueue(pesanan)
+    toko.nomor_berikut += 1
+    return pesanan
+
+
+def tambah_custom(toko, pelanggan, isi, ukuran, susunan, lama_hari):
+    """Pesanan custom punya resep sendiri, tidak masuk daftar resep."""
+    resep = Resep("Custom", harga_custom(isi, ukuran))
+    resep.isi = isi
+    pesanan = buat_pesanan(toko, pelanggan, resep, lama_hari)
+    pesanan.ukuran = ukuran
+    pesanan.susunan = susunan
+    return pesanan
+
+
+def pilih_bunga(toko, pesanan, nama, jumlah, warna=""):
     """Tambah bunga ke rangkaian. False jika stok tidak cukup."""
     stok = toko.stok.cari(nama)
     if stok is None:
         return False
-    dipakai = pesanan.rangkaian.cari(stok.nama)
-    sudah = dipakai.jumlah if dipakai is not None else 0
-    if sudah + jumlah > stok.jumlah:
+    if pesanan.rangkaian.total(stok.nama) + jumlah > stok.jumlah:
         return False
-    pesanan.rangkaian.tambah(stok.nama, jumlah)
-    pesanan.riwayat.push(stok.nama, jumlah)
+    pesanan.rangkaian.tambah(stok.nama, jumlah, warna)
+    pesanan.riwayat.push(stok.nama, jumlah, warna)
     return True
 
 
@@ -369,7 +536,8 @@ def undo_bunga(pesanan):
     """Batalkan pilihan terakhir. None jika riwayat kosong."""
     terakhir = pesanan.riwayat.pop()
     if terakhir is not None:
-        pesanan.rangkaian.kurangi(terakhir.nama, terakhir.jumlah)
+        pesanan.rangkaian.kurangi(terakhir.nama, terakhir.jumlah,
+                                  terakhir.warna)
     return terakhir
 
 
@@ -380,24 +548,131 @@ def kurangi_stok(toko, rangkaian):
         p = p.next
 
 
+def buat_struk(toko, pesanan):
+    garis = "-" * 32 + "\n"
+    tebal = "=" * 32 + "\n"
+    s = tebal + "TOKO BUNGA YENAPUT".center(32) + "\n" + tebal
+    s += f"No. Pesanan : #{pesanan.nomor}\n"
+    s += f"Pelanggan   : {pesanan.pelanggan}\n"
+    s += f"Buket       : {pesanan.resep.nama}\n"
+    if pesanan.custom():
+        s += f"Ukuran      : {pesanan.ukuran}\n"
+        s += f"Susunan     : {pesanan.susunan}\n"
+    s += f"Tgl pesan   : {toko.tanggal(pesanan.hari_pesan)}\n"
+    s += f"Tgl jadi    : {toko.tanggal(pesanan.hari_jadi)}\n"
+    s += f"Tgl ambil   : {toko.tanggal()}\n" + garis
+    p = pesanan.resep.isi.head
+    while p is not None:
+        nama = f"{p.nama} {p.warna}" if p.warna else p.nama
+        s += f"{nama:<26}{'x' + str(p.jumlah):>6}\n"
+        p = p.next
+    s += garis
+    if pesanan.custom():
+        bunga = pesanan.resep.isi.total() * 7000
+        s += f"{'Biaya bunga':<20}{bunga:>12,}\n".replace(",", ".")
+        s += f"{'Bungkus':<20}{pesanan.resep.harga - bunga:>12,}\n".replace(
+            ",", ".")
+    total = "Rp" + f"{pesanan.resep.harga:,}".replace(",", ".")
+    s += f"{'TOTAL':<20}{total:>12}\n" + tebal
+    s += "Terima kasih sudah memesan!".center(32) + "\n"
+    return s
+
+
+def ambil_buket(toko, pesanan):
+    """Pelanggan mengambil dan membayar."""
+    toko.pendapatan += pesanan.resep.harga
+    pesanan.struk = buat_struk(toko, pesanan)
+
+
+def tutup_toko(toko):
+    """Pindah hari.
+
+    Mengembalikan nama pelanggan yang batal dan rak berisi pesanan
+    yang diambil hari ini.
+    """
+    toko.hari += 1
+    toko.dilayani = 0
+    jumlah, nama = toko.antrean.hapus_telat(toko.hari)
+    toko.kecewa += jumlah
+    diambil = toko.rak.ambil_jatuh_tempo(toko.hari)
+    p = diambil.head
+    while p is not None:
+        ambil_buket(toko, p)
+        p = p.next
+    return nama, diambil
+
+
 def nilai_buket(toko):
-    """Nilai pesanan terdepan: 'cocok', 'ulang', atau 'pergi'."""
+    """Nilai pesanan terdepan.
+
+    Hasil: 'penuh', 'cocok' (langsung diambil), 'rak', 'ulang', 'pergi'.
+    """
     pesanan = toko.antrean.head
-    if pesanan.rangkaian.sama_dengan(pesanan.resep.isi):
+    if toko.sisa_jatah() <= 0:
+        return "penuh"
+    cocok = pesanan.rangkaian.sama_dengan(pesanan.resep.isi)
+    if pesanan.custom():
+        cocok = (cocok and pesanan.ukuran_dipilih == pesanan.ukuran
+                 and pesanan.susunan_dipilih == pesanan.susunan)
+    if cocok:
         kurangi_stok(toko, pesanan.rangkaian)
-        toko.pendapatan += pesanan.resep.harga
+        toko.dilayani += 1
         toko.antrean.dequeue()
+        pesanan.hari_jadi = toko.hari
+        if pesanan.hari_ambil > toko.hari:
+            toko.rak.tambah(pesanan)
+            return "rak"
+        ambil_buket(toko, pesanan)
         return "cocok"
     pesanan.salah += 1
     if pesanan.salah == 1:
         pesanan.rangkaian = DaftarBunga()
         pesanan.riwayat = Riwayat()
+        pesanan.ukuran_dipilih = ""
+        pesanan.susunan_dipilih = ""
         return "ulang"
     toko.antrean.dequeue()
+    toko.kecewa += 1
     return "pergi"
 
 
 # ---------- Fitur console ----------
+def baca_pilihan(pesan, pilihan):
+    while True:
+        teks = input(f"{pesan} ({'/'.join(pilihan)}): ").strip().title()
+        if teks in pilihan:
+            return teks
+        print("Pilihan tidak ada.")
+
+
+def pesanan_custom(toko):
+    pelanggan = baca_teks("Nama pelanggan: ")
+    ukuran = baca_pilihan("Ukuran", UKURAN)
+    susunan = baca_pilihan("Susunan", SUSUNAN)
+    toko.stok.tampil()
+    isi = DaftarBunga()
+    while True:
+        nama = input("Bunga yang diminta (Enter jika selesai): ").strip()
+        if not nama:
+            break
+        stok = toko.stok.cari(nama)
+        if stok is None:
+            print("Bunga tidak ada.")
+            continue
+        warna = baca_pilihan("Warna", WARNA)
+        jumlah = baca_angka("Jumlah: ")
+        if isi.total() + jumlah > maks_tangkai(ukuran):
+            print(f"Ukuran {ukuran} maksimal {maks_tangkai(ukuran)} tangkai.")
+            continue
+        isi.tambah(stok.nama, jumlah, warna)
+    if isi.head is None:
+        print("Pesanan batal: belum ada bunga.")
+        return
+    pesanan = tambah_custom(toko, pelanggan, isi, ukuran, susunan,
+                            baca_tanggal_ambil(toko))
+    print(f"Pesanan custom masuk antrean. Harga Rp{pesanan.resep.harga}")
+
+
 def rangkai_buket(toko):
     pesanan = toko.antrean.head
     if pesanan is None:
@@ -405,12 +680,15 @@ def rangkai_buket(toko):
         return
     print(f"Pesanan #{pesanan.nomor} {pesanan.pelanggan}: "
           f"{pesanan.resep.nama}")
-    print(f"Resep: {pesanan.resep.isi.teks()}")
+    print(f"Permintaan: {pesanan.permintaan()}")
     toko.stok.tampil()
     while True:
         print(f"Rangkaian: {pesanan.rangkaian.teks()}")
         nama = input("Pilih bunga (undo / Enter jika selesai): ").strip()
         if not nama:
+            if pesanan.custom():
+                pesanan.ukuran_dipilih = baca_pilihan("Ukuran", UKURAN)
+                pesanan.susunan_dipilih = baca_pilihan("Susunan", SUSUNAN)
             return
         if nama.lower() == "undo":
             terakhir = undo_bunga(pesanan)
@@ -420,8 +698,23 @@ def rangkai_buket(toko):
                 print(f"Undo: {terakhir.nama} x{terakhir.jumlah}")
         elif toko.stok.cari(nama) is None:
             print("Bunga tidak ada.")
-        elif not pilih_bunga(toko, pesanan, nama, baca_angka("Jumlah: ")):
-            print("Stok tidak cukup.")
+        else:
+            warna = ""
+            if pesanan.custom():
+                warna = baca_pilihan("Warna", WARNA)
+            jumlah = baca_angka("Jumlah: ")
+            if not pilih_bunga(toko, pesanan, nama, jumlah, warna):
+                print("Stok tidak cukup.")
+
+
+def cetak_struk(pesanan):
+    print()
+    print(pesanan.struk)
+    if input("Simpan struk? (y/n): ").strip().lower() == "y":
+        nama_file = f"struk_{pesanan.nomor}.txt"
+        with open(nama_file, "w", encoding="utf-8") as berkas:
+            berkas.write(pesanan.struk)
+        print(f"Struk disimpan ke {nama_file}")
 
 
 def serahkan_buket(toko):
@@ -433,11 +726,17 @@ def serahkan_buket(toko):
         print("Buket belum dirangkai.")
         return
     hasil = nilai_buket(toko)
-    if hasil == "cocok":
+    if hasil == "penuh":
+        print("Jatah hari ini habis. Tutup toko dulu.")
+    elif hasil == "rak":
+        print(f"Buket cocok, disimpan di rak. Diambil "
+              f"{toko.tanggal(pesanan.hari_ambil)}.")
+    elif hasil == "cocok":
         print(f"Buket cocok! {pesanan.pelanggan} senang.")
         print(f"Pendapatan: Rp{toko.pendapatan}")
         print("Stok sekarang:")
         toko.stok.tampil()
+        cetak_struk(pesanan)
     elif hasil == "ulang":
         print(f"{pesanan.pelanggan}: \"Ini bukan pesanan saya!\" "
               "Rangkai ulang.")
@@ -478,6 +777,7 @@ def main():
     isi_data_awal(toko)
     while True:
         print("\n=== Toko Bunga YENAPUT ===")
+        print(toko.status())
         print("1. Kelola resep buket")
         print("2. Cari buket berdasarkan bunga")
         print("3. Tambah pesanan")
@@ -486,6 +786,8 @@ def main():
         print("6. Serahkan buket")
         print("7. Lihat dan beli stok")
         print("8. Lihat pendapatan")
+        print("9. Tambah pesanan custom")
+        print("10. Tutup toko")
         print("0. Keluar")
         pilih = input("Pilihan: ").strip()
         if pilih == "1":
@@ -495,7 +797,16 @@ def main():
         elif pilih == "3":
             tambah_pesanan(toko)
         elif pilih == "4":
-            toko.antrean.tampil()
+            print(f"Hari ini {toko.tanggal()}")
+            toko.antrean.tampil(toko)
+            print("Rak siap diambil:")
+            p = toko.rak.head
+            if p is None:
+                print("  (kosong)")
+            while p is not None:
+                print(f"  #{p.nomor} {p.pelanggan} - {p.resep.nama} "
+                      f"(ambil {toko.tanggal(p.hari_ambil)})")
+                p = p.next
         elif pilih == "5":
             rangkai_buket(toko)
         elif pilih == "6":
@@ -504,6 +815,18 @@ def main():
             menu_stok(toko)
         elif pilih == "8":
             print(f"Pendapatan: Rp{toko.pendapatan}")
+        elif pilih == "9":
+            pesanan_custom(toko)
+        elif pilih == "10":
+            nama, diambil = tutup_toko(toko)
+            print(f"Sekarang hari {toko.hari}, {toko.tanggal()}.")
+            if nama:
+                print(f"Batal karena buket belum jadi: {nama}")
+            p = diambil.head
+            while p is not None:
+                print(f"{p.pelanggan} mengambil buketnya.")
+                cetak_struk(p)
+                p = p.next
         elif pilih == "0":
             break
         else:
