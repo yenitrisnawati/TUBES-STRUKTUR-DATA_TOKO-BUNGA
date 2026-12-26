@@ -83,4 +83,4 @@ Data hanya disimpan selama program berjalan.
 
 ## Penggunaan AI
 
-Kode dan README ini dikembangkan dengan bantuan AI (Claude). 
+Pada tahap perencanaan, kami sempat berdiskusi dengan AI (Claude) untuk mencari gambaran awal dan alternatif ide fitur. Adapun penerapan ide, aturan main, hingga penyelesaian kendala seperti sistem PO dan rak siap diambil, menu Tutup toko untuk pindah hari, serta perbedaan bentuk bunga di GUI sepenuhnya berasal dari pemikiran kelompok kami.
