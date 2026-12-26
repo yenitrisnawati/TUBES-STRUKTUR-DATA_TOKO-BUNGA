@@ -36,7 +36,7 @@ Mekanik terinspirasi dari Happy Petals Flower Shop (https://samivonne.itch.io/ha
 - Salah kedua: pelanggan pergi dan pesanan dihapus.
 - Buket belum jadi sampai tanggal ambil lewat: pesanan batal.
 - Maksimal 3 buket jadi per hari. Tombol **Tutup toko** memindahkan ke hari berikutnya.
-- Modal awa Rp100.000. Membeli stok Rp3.000 per tangkai; pembayaran pelanggan menambah uang.
+- Modal awal Rp100.000. Membeli stok Rp3.000 per tangkai; pembayaran pelanggan menambah uang.
 - Hari 1 mengikuti tanggal komputer.
 - Warna mengikuti jenis bunga: Mawar (Merah, Pink, Putih, Kuning), Tulip (semua warna), Lili (Putih, Pink, Kuning), Matahari (Kuning), Baby Breath (Putih, Pink).
 - Pesanan custom: Kecil maksimal 5 tangkai, Sedang 10, Besar 20. Harga Rp7.000 per tangkai ditambah bungkus Rp10.000 / Rp20.000 / Rp30.000.
